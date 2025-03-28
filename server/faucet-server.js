@@ -9,13 +9,8 @@ app.use(cors());
 app.use(express.json());
 
 // Configure provider - when testing locally, connect to Hardhat node
-//const provider = new ethers.providers.JsonRpcProvider(process.env.RPC_URL || 'http://localhost:8545');
-/*
-const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || 'http://localhost:8545', undefined, {
-    staticNetwork: true
-    });
-    */
-const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || 'http://localhost:854');
+//const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || 'http://localhost:854');
+const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || 'http://127.0.0.1:8545/chain/1');
 
 console.log("Using provider: provider", provider);
 
