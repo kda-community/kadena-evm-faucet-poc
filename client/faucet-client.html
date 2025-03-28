@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test Chain Faucet</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .container {
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px;
+      box-sizing: border-box;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    button {
+      background-color: #4CAF50;
+      color: white;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #45a049;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 10px;
+      border-radius: 4px;
+    }
+    .success {
+      background-color: #dff0d8;
+      border: 1px solid #d6e9c6;
+      color: #3c763d;
+    }
+    .error {
+      background-color: #f2dede;
+      border: 1px solid #ebccd1;
+      color: #a94442;
+    }
+    #faucetStatus {
+      margin-bottom: 20px;
+      padding: 10px;
+      background-color: #f8f9fa;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Test Chain Faucet</h1>
+  
+  <div id="faucetStatus">
+    Loading faucet status...
+  </div>
+  
+  <div class="container">
+    <h2>Request Test ETH</h2>
+    <div class="form-group">
+      <label for="address">Your Ethereum Address:</label>
+      <input type="text" id="address" placeholder="0x..." />
+    </div>
+    <button id="requestButton">Request Funds</button>
+    
+    <div id="result" class="result" style="display: none;"></div>
+  </div>
+  
+  <script>
+    // Faucet server URL - update this to match your server
+    const FAUCET_URL = 'http://localhost:3000';
+    
+    // Function to check faucet status
+    async function checkFaucetStatus() {
+      try {
+        const response = await fetch(`${FAUCET_URL}/status`);
+        const data = await response.json();
+        
+        if (data.success) {
+          document.getElementById('faucetStatus').innerHTML = `
+            <strong>Faucet Status:</strong><br>
+            Address: ${data.address}<br>
+            Balance: ${data.balance} ETH<br>
+            Network: ${data.network}
+          `;
+        } else {
+          document.getElementById('faucetStatus').innerHTML = `
+            <strong>Faucet Status:</strong> Error connecting to faucet
+          `;
+        }
+      } catch (error) {
+        document.getElementById('faucetStatus').innerHTML = `
+          <strong>Faucet Status:</strong> Server not available
+        `;
+      }
+    }
+    
+    // Function to request funds
+    async function requestFunds() {
+      const addressInput = document.getElementById('address');
+      const resultDiv = document.getElementById('result');
+      const address = addressInput.value.trim();
+      
+      if (!address) {
+        showError('Please enter a valid Ethereum address');
+        return;
+      }
+      
+      // Disable button while processing
+      const button = document.getElementById('requestButton');
+      button.disabled = true;
+      button.innerText = 'Processing...';
+      
+      try {
+        const response = await fetch(`${FAUCET_URL}/request-funds`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ address })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          showSuccess(`
+            Success! ${data.amount} ETH has been sent to your address.<br>
+            Transaction: ${data.transaction}
+          `);
+        } else {
+          showError(data.message || 'Failed to send funds');
+        }
+      } catch (error) {
+        showError(`Error: ${error.message}`);
+      } finally {
+        // Re-enable button
+        button.disabled = false;
+        button.innerText = 'Request Funds';
+        
+        // Refresh faucet status
+        checkFaucetStatus();
+      }
+    }
+    
+    // Helper functions
+    function showSuccess(message) {
+      const resultDiv = document.getElementById('result');
+      resultDiv.className = 'result success';
+      resultDiv.innerHTML = message;
+      resultDiv.style.display = 'block';
+    }
+    
+    function showError(message) {
+      const resultDiv = document.getElementById('result');
+      resultDiv.className = 'result error';
+      resultDiv.innerHTML = message;
+      resultDiv.style.display = 'block';
+    }
+    
+    // Set up event listeners
+    document.getElementById('requestButton').addEventListener('click', requestFunds);
+    
+    // Check faucet status on page load
+    checkFaucetStatus();
+    
+    // Refresh status every 30 seconds
+    setInterval(checkFaucetStatus, 30000);
+  </script>
+</body>
+</html>
