@@ -1,0 +1,23 @@
+{
+  "name": "kadena-evm-faucet",
+  "version": "1.0.0",
+  "description": "Faucet for issuing test tokens on testnet Kadena Chainweb EVM chains",
+  "keywords": [
+    "kadena",
+    "evm",
+    "faucet"
+  ],
+  "license": "UNLICENSED",
+  "author": "Kadena Team",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "npx hardhat test"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@openzeppelin/contracts": "^5.2.0",
+    "@openzeppelin/contracts-upgradeable": "^5.2.0",
+    "hardhat": "^2.22.19"
+  }
+}
