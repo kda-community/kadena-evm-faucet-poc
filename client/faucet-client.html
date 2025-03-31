@@ -189,7 +189,7 @@
           let statusHtml = `
             <strong>Faucet Status:</strong><br>
             Address: ${data.address}<br>
-            Balance: ${data.balance} ETH<br>
+            Balance: ${data.balance} KDA<br>
           `;
 
           // Add token info if available
@@ -237,7 +237,7 @@
       }
     }
 
-    // Function to request ETH
+    // Function to request KDA
     async function requestETH() {
       const addressInput = document.getElementById('ethAddress');
       const resultDiv = document.getElementById('ethResult');
@@ -266,7 +266,7 @@
 
         if (data.success) {
           let successMessage = `
-            Success! ${data.amount} ETH has been sent to your address.<br>
+            Success! ${data.amount} KDA has been sent to your address.<br>
             Transaction: ${formatTransactionLink(data.transaction)}
           `;
           showSuccess('ethResult', successMessage);
