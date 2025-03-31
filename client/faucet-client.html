@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,22 +14,26 @@
       color: #333;
       line-height: 1.6;
     }
+
     .container {
       border: 1px solid #ddd;
       border-radius: 8px;
       padding: 20px;
       margin-top: 20px;
       background-color: #f9f9f9;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }
+
     .form-group {
       margin-bottom: 15px;
     }
+
     label {
       display: block;
       margin-bottom: 5px;
       font-weight: bold;
     }
+
     input[type="text"],
     input[type="number"] {
       width: 100%;
@@ -38,6 +43,7 @@
       border-radius: 4px;
       font-size: 16px;
     }
+
     button {
       background-color: #4CAF50;
       color: white;
@@ -48,28 +54,34 @@
       font-size: 16px;
       transition: background-color 0.3s;
     }
+
     button:hover {
       background-color: #45a049;
     }
+
     button:disabled {
       background-color: #cccccc;
       cursor: not-allowed;
     }
+
     .result {
       margin-top: 20px;
       padding: 15px;
       border-radius: 4px;
     }
+
     .success {
       background-color: #dff0d8;
       border: 1px solid #d6e9c6;
       color: #3c763d;
     }
+
     .error {
       background-color: #f2dede;
       border: 1px solid #ebccd1;
       color: #a94442;
     }
+
     #faucetStatus {
       margin-bottom: 20px;
       padding: 15px;
@@ -77,10 +89,12 @@
       border-radius: 4px;
       border: 1px solid #e9ecef;
     }
+
     .tabs {
       display: flex;
       margin-bottom: 20px;
     }
+
     .tab {
       padding: 10px 20px;
       cursor: pointer;
@@ -90,6 +104,7 @@
       background-color: #f1f1f1;
       margin-right: 5px;
     }
+
     .tab.active {
       background-color: #fff;
       border-bottom: 2px solid white;
@@ -97,36 +112,41 @@
       z-index: 1;
       font-weight: bold;
     }
+
     .tab-content {
       display: none;
       border-top: 1px solid #ccc;
       padding-top: 20px;
     }
+
     .tab-content.active {
       display: block;
     }
+
     .transaction-link {
       word-break: break-all;
       color: #007bff;
       text-decoration: none;
     }
+
     .transaction-link:hover {
       text-decoration: underline;
     }
   </style>
 </head>
+
 <body>
   <h1>Test Chain Faucet</h1>
-  
+
   <div id="faucetStatus">
     Loading faucet status...
   </div>
-  
+
   <div class="tabs">
     <div class="tab active" data-tab="eth">Native Token</div>
     <div class="tab" data-tab="token">ERC20 Token</div>
   </div>
-  
+
   <div class="container tab-content active" id="eth-tab">
     <h2>Request Native Tokens</h2>
     <div class="form-group">
@@ -134,10 +154,10 @@
       <input type="text" id="ethAddress" placeholder="0x..." />
     </div>
     <button id="requestEthButton">Request Funds</button>
-    
+
     <div id="ethResult" class="result" style="display: none;"></div>
   </div>
-  
+
   <div class="container tab-content" id="token-tab">
     <h2>Request ERC20 Tokens</h2>
     <div class="form-group">
@@ -149,38 +169,40 @@
       <input type="number" id="tokenAmount" placeholder="Leave empty for default amount" />
     </div>
     <button id="requestTokenButton">Request Tokens</button>
-    
+
     <div id="tokenResult" class="result" style="display: none;"></div>
   </div>
-  
+
   <script>
     // Faucet server URL - update this to match your server
     const FAUCET_URL = 'http://localhost:3000';
     let networkExplorer = '';
-    
+
     // Function to check faucet status
     async function checkFaucetStatus() {
       try {
         const response = await fetch(`${FAUCET_URL}/status`);
         const data = await response.json();
-        
+        console.log("Faucet status data:", data);
+
         if (data.success) {
           let statusHtml = `
             <strong>Faucet Status:</strong><br>
             Address: ${data.address}<br>
             Balance: ${data.balance} ETH<br>
-            Network: ${data.network}
           `;
-          
+
           // Add token info if available
           if (data.token) {
+            console.log("Token balance:", data.token.balance);
+            console.log("Balance check:", data.token.balance > 0);
             statusHtml += `<br><br>
               <strong>Token Information:</strong><br>
               Symbol: ${data.token.symbol}<br>
               Address: ${data.token.address}<br>
               Faucet Balance: ${data.token.balance} ${data.token.symbol}
             `;
-            
+
             // Enable/disable token tab based on token availability
             const tokenTab = document.querySelector('.tab[data-tab="token"]');
             if (data.token.balance > 0) {
@@ -193,9 +215,9 @@
             const tokenTab = document.querySelector('.tab[data-tab="token"]');
             tokenTab.style.display = 'none';
           }
-          
+
           document.getElementById('faucetStatus').innerHTML = statusHtml;
-          
+
           // Set network explorer based on network name
           if (data.network === 'hardhat') {
             networkExplorer = 'http://127.0.0.1:8545/chain/0';
@@ -214,23 +236,23 @@
         `;
       }
     }
-    
+
     // Function to request ETH
     async function requestETH() {
       const addressInput = document.getElementById('ethAddress');
       const resultDiv = document.getElementById('ethResult');
       const address = addressInput.value.trim();
-      
+
       if (!address) {
         showError('ethResult', 'Please enter a valid Ethereum address');
         return;
       }
-      
+
       // Disable button while processing
       const button = document.getElementById('requestEthButton');
       button.disabled = true;
       button.innerText = 'Processing...';
-      
+
       try {
         const response = await fetch(`${FAUCET_URL}/request-funds`, {
           method: 'POST',
@@ -239,9 +261,9 @@
           },
           body: JSON.stringify({ address })
         });
-        
+
         const data = await response.json();
-        
+
         if (data.success) {
           let successMessage = `
             Success! ${data.amount} ETH has been sent to your address.<br>
@@ -257,12 +279,12 @@
         // Re-enable button
         button.disabled = false;
         button.innerText = 'Request Funds';
-        
+
         // Refresh faucet status
         checkFaucetStatus();
       }
     }
-    
+
     // Function to request tokens
     async function requestTokens() {
       const addressInput = document.getElementById('tokenAddress');
@@ -270,31 +292,31 @@
       const resultDiv = document.getElementById('tokenResult');
       const address = addressInput.value.trim();
       const amount = amountInput.value.trim();
-      
+
       if (!address) {
         showError('tokenResult', 'Please enter a valid Ethereum address');
         return;
       }
-      
+
       // Disable button while processing
       const button = document.getElementById('requestTokenButton');
       button.disabled = true;
       button.innerText = 'Processing...';
-      
+
       try {
         const response = await fetch(`${FAUCET_URL}/request-tokens`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({ 
+          body: JSON.stringify({
             address,
-            amount: amount || undefined 
+            amount: amount || undefined
           })
         });
-        
+
         const data = await response.json();
-        
+
         if (data.success) {
           let successMessage = `
             Success! ${data.amount} ${data.token} tokens have been sent to your address.<br>
@@ -310,12 +332,12 @@
         // Re-enable button
         button.disabled = false;
         button.innerText = 'Request Tokens';
-        
+
         // Refresh faucet status
         checkFaucetStatus();
       }
     }
-    
+
     // Helper function to format transaction link
     function formatTransactionLink(txHash) {
       if (networkExplorer) {
@@ -330,7 +352,7 @@
         return txHash;
       }
     }
-    
+
     // Helper functions
     function showSuccess(elementId, message) {
       const resultDiv = document.getElementById(elementId);
@@ -338,48 +360,49 @@
       resultDiv.innerHTML = message;
       resultDiv.style.display = 'block';
     }
-    
+
     function showError(elementId, message) {
       const resultDiv = document.getElementById(elementId);
       resultDiv.className = 'result error';
       resultDiv.innerHTML = message;
       resultDiv.style.display = 'block';
     }
-    
+
     // Tab switching functionality
     document.querySelectorAll('.tab').forEach(tab => {
       tab.addEventListener('click', () => {
         // Remove active class from all tabs and tab contents
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
         document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-        
+
         // Add active class to clicked tab
         tab.classList.add('active');
-        
+
         // Show corresponding tab content
         const tabName = tab.getAttribute('data-tab');
         document.getElementById(`${tabName}-tab`).classList.add('active');
       });
     });
-    
+
     // Set up event listeners
     document.getElementById('requestEthButton').addEventListener('click', requestETH);
     document.getElementById('requestTokenButton').addEventListener('click', requestTokens);
-    
+
     // Share address between tabs when changed
     document.getElementById('ethAddress').addEventListener('input', (e) => {
       document.getElementById('tokenAddress').value = e.target.value;
     });
-    
+
     document.getElementById('tokenAddress').addEventListener('input', (e) => {
       document.getElementById('ethAddress').value = e.target.value;
     });
-    
+
     // Check faucet status on page load
     checkFaucetStatus();
-    
+
     // Refresh status every 30 seconds
     setInterval(checkFaucetStatus, 30000);
   </script>
 </body>
+
 </html>
