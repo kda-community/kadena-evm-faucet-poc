@@ -21,7 +21,7 @@ const faucetWallet = new ethers.Wallet(PRIVATE_KEY, provider);
 const lastRequestTime = {};
 const lastTokenRequestTime = {};
 const COOLDOWN_PERIOD = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
-const DEFAULT_AMOUNT = '0.1'; // ETH amount to send
+const DEFAULT_AMOUNT = '0.1'; // KDA amount to send
 const DEFAULT_TOKEN_AMOUNT = '100'; // Token amount to send
 
 // Load the MockERC20 token contract
@@ -74,7 +74,7 @@ app.post('/request-funds', async (req, res) => {
             value: sendAmount
         });
 
-        console.log(`Sent ${DEFAULT_AMOUNT} ETH to ${address} in transaction ${tx.hash}`);
+        console.log(`Sent ${DEFAULT_AMOUNT} KDA to ${address} in transaction ${tx.hash}`);
 
         // Update rate limiting
         lastRequestTime[address] = now;
@@ -83,7 +83,7 @@ app.post('/request-funds', async (req, res) => {
             success: true,
             transaction: tx.hash,
             amount: DEFAULT_AMOUNT,
-            message: `Successfully sent ${DEFAULT_AMOUNT} ETH to ${address}`
+            message: `Successfully sent ${DEFAULT_AMOUNT} KDA to ${address}`
         });
     } catch (error) {
         console.error('Error in request-funds:', error);
@@ -120,7 +120,7 @@ app.get('/status', async (req, res) => {
             }
         } 
 
-        console.log(`Faucet status: ${ethers.formatEther(balance)} ETH available at ${address}`);
+        console.log(`Faucet status: ${ethers.formatEther(balance)} KDA available at ${address}`);
 
 
         return res.json({
