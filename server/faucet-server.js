@@ -15,7 +15,7 @@ const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || 'http://127.0
 
 // Get private key from env or use hardhat default account
 const PRIVATE_KEY = process.env.FAUCET_PRIVATE_KEY || '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
-const wallet = new ethers.Wallet(PRIVATE_KEY, provider);
+const faucetWallet = new ethers.Wallet(PRIVATE_KEY, provider);
 
 // Track last request time by address
 const lastRequestTime = {};
@@ -58,7 +58,7 @@ app.post('/request-funds', async (req, res) => {
         }
 
         // Get faucet balance to ensure sufficient funds
-        const balance = await provider.getBalance(wallet.address);
+        const balance = await provider.getBalance(faucetWallet.address);
         const sendAmount = ethers.parseEther(DEFAULT_AMOUNT);
 
         if (balance < sendAmount) {
@@ -69,7 +69,7 @@ app.post('/request-funds', async (req, res) => {
         }
 
         // Send transaction
-        const tx = await wallet.sendTransaction({
+        const tx = await faucetWallet.sendTransaction({
             to: address,
             value: sendAmount
         });
@@ -97,14 +97,14 @@ app.post('/request-funds', async (req, res) => {
 // Endpoint to check faucet status
 app.get('/status', async (req, res) => {
     try {
-        const balance = await provider.getBalance(wallet.address);
-        const address = wallet.address;
+        const balance = await provider.getBalance(faucetWallet.address);
+        const address = faucetWallet.address;
 
         // Add token balance if available
         let tokenInfo = null;
         if (tokenContract) {
             try {
-                const tokenBalance = await tokenContract.balanceOf(wallet.address);
+                const tokenBalance = await tokenContract.balanceOf(faucetWallet.address);
                 const symbol = await tokenContract.symbol();
                 const decimals = await tokenContract.decimals();
                 const tokenAddress = await tokenContract.getAddress();
@@ -233,12 +233,12 @@ async function initializeTokenContract() {
         console.log('Successfully loaded ERC20 ABI from file');
 
         // Initialize the contract with the provided address
-        tokenContract = new ethers.Contract(TOKEN_ADDRESS, abi, wallet)
+        tokenContract = new ethers.Contract(TOKEN_ADDRESS, abi, faucetWallet)
 
         // Get token details to verify connection
         try {
             const symbol = await tokenContract.symbol();
-            const tokenBalance = await tokenContract.balanceOf(wallet.address);
+            const tokenBalance = await tokenContract.balanceOf(faucetWallet.address);
             const decimals = await tokenContract.decimals();
 
             console.log(`Token initialized: ${symbol}`);
@@ -260,7 +260,7 @@ async function initializeTokenContract() {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, async () => {
     console.log(`Faucet server running on port ${PORT}`);
-    console.log(`Faucet address: ${wallet.address}`);
+    console.log(`Faucet address: ${faucetWallet.address}`);
 
     // Initialize the token contract after the server starts
     await initializeTokenContract();
