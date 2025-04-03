@@ -1,5 +1,8 @@
 require("@nomicfoundation/hardhat-toolbox");
 require('@kadena/hardhat-chainweb');
+require('dotenv').config();
+
+
 
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
