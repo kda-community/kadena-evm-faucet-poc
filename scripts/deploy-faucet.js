@@ -10,6 +10,8 @@ async function main() {
     const PRIVATE_KEY = process.env.FAUCET_PRIVATE_KEY || '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
     const faucetWallet = new ethers.Wallet(PRIVATE_KEY, provider);
 
+    console.log("network", network);
+
     // Check if the wallet is connected
     if (!faucetWallet) {
         console.error('Failed to connect to the wallet');
@@ -37,6 +39,7 @@ async function main() {
     const chainIds = await chainweb.getChainIds();
     const chainCount = chainIds.length;
     console.log(`Deploying to ${chainCount} chains: ${chainIds.join(', ')}`);
+
 
     // Deploy to each chain using runOverChains
     const deployments = await chainweb.runOverChains(async (chainId) => {
@@ -80,16 +83,13 @@ async function main() {
                 console.error(`Error funding contract on chain ${chainId}: ${error.message}`);
             }
 
-            // Create directory for this chain
-            const chainDir = path.join(deploymentDir, chainId.toString());
-            fs.mkdirSync(chainDir, { recursive: true });
+
 
             // Create deployment JSON
             const deploymentData = {
-                network: network.name,
                 chain: chainId,
                 address: contractAddress,
-                owner: deployer.address,
+                deployer: deployer.address,
                 params: {
                     cooldownPeriod,
                     nativeTokenAmount: nativeTokenAmount.toString()
@@ -97,8 +97,12 @@ async function main() {
                 deployedAt: new Date().toISOString()
             };
 
+            // Create directory for this chain
+            const networkDir = path.join(deploymentDir, network.name);
+            fs.mkdirSync(networkDir, { recursive: true });
+
             // Write to file
-            const filePath = path.join(chainDir, `ThrottledFaucet.json`);
+            const filePath = path.join(networkDir, `ThrottledFaucet.json`);
             fs.writeFileSync(
                 filePath,
                 JSON.stringify(deploymentData, null, 2)
