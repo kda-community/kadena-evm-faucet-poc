@@ -6,11 +6,10 @@ const { chainweb, ethers, network } = require('hardhat');
 async function main() {
     console.log(`Deploying ThrottledFaucet`);
     const provider = ethers.provider;
-    console.log(`Provider: ${provider}`);
     const PRIVATE_KEY = process.env.FAUCET_PRIVATE_KEY || '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
     const faucetWallet = new ethers.Wallet(PRIVATE_KEY, provider);
 
-    console.log("network", network);
+    console.log(`Network ${network}`);
 
     // Check if the wallet is connected
     if (!faucetWallet) {
@@ -24,11 +23,11 @@ async function main() {
 
     // Get the signer address to use as the owner
     const [deployer] = await ethers.getSigners();
-    console.log(`Deployer address: ${deployer.address}`);
+    console.log(`Faucet deployer address: ${deployer.address}`);
 
     // Define constructor arguments
     const cooldownPeriod = 86400; // 24 hours in seconds
-    const nativeTokenAmount = ethers.parseEther("0.01"); // 0.01 native tokens
+    const nativeTokenAmount = ethers.parseEther("20000000000000000000"); // 20 native tokens
 
     // Create directories if they don't exist
     const deploymentDir = path.join(__dirname, '../contracts/deployments');
@@ -51,24 +50,23 @@ async function main() {
 
             // Deploy the contract
             console.log(`Deploying contract on chain ${chainId}...`);
-            const deployTx = await ThrottledFaucet.deploy(
+            const faucetContract = await ThrottledFaucet.deploy(
                 cooldownPeriod,
                 nativeTokenAmount
             );
 
-            // For ethers v6, we need to wait for the transaction to be mined
-            const deployReceipt = await deployTx.deploymentTransaction().wait();
-            console.log(`Deployment transaction confirmed: ${deployReceipt.hash}`);
+            // Wait for the transaction to be mined
+            const deployReceipt = await faucetContract.deploymentTransaction().wait();
+            console.log(`Faucet deployment transaction confirmed: ${deployReceipt.hash}`);
 
-            const faucetContract = deployTx;
             const contractAddress = await faucetContract.getAddress();
-            console.log(`Contract deployed at ${contractAddress} on chain ${chainId}`);
+            console.log(`Faucet contract deployed at ${contractAddress} on chain ${chainId}`);
 
             // Fund smart contract with native tokens
             try {
                 // Calculate amount to send (half of the proportional balance per chain)
                 const fundAmount = faucetWalletBalance / BigInt(chainCount * 2);
-                console.log(`Funding contract with ${ethers.formatEther(fundAmount)} KDA`);
+                console.log(`Funding faucet contract with ${ethers.formatEther(fundAmount)} KDA`);
 
                 const fundTx = await faucetWallet.sendTransaction({
                     to: contractAddress,
@@ -78,7 +76,7 @@ async function main() {
                 console.log(`Funding transaction confirmed: ${fundTx.hash}`);
 
                 const contractBalance = await provider.getBalance(contractAddress);
-                console.log(`Contract balance now: ${ethers.formatEther(contractBalance)} KDA`);
+                console.log(`Faucet contract balance now: ${ethers.formatEther(contractBalance)} KDA`);
             } catch (error) {
                 console.error(`Error funding contract on chain ${chainId}: ${error.message}`);
             }
@@ -107,7 +105,7 @@ async function main() {
                 filePath,
                 JSON.stringify(deploymentData, null, 2)
             );
-            console.log(`Deployment data saved to ${filePath}`);
+            console.log(`Faucet deployment data saved to ${filePath}`);
             console.log(`==== Finished deploying to chain ${chainId} ====\n`);
 
             // Return the deployment info for this chain
@@ -125,14 +123,13 @@ async function main() {
 
     // Filter out any failed deployments
     const successfulDeployments = deployments.filter(d => d !== null);
-    console.log(`Successfully deployed to ${successfulDeployments.length} chains`);
-
-    console.log("Deployment process completed");
+    console.log(`Faucet successfully deployed to ${successfulDeployments.length} chains`);
+    console.log("Faucet deployment process completed");
 }
 
 main()
     .then(() => process.exit(0))
     .catch(error => {
-        console.error("Deployment failed:", error);
+        console.error("Faucet deployment failed:", error);
         process.exit(1);
     });
