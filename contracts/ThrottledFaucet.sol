@@ -32,7 +32,7 @@ contract ThrottledFaucet is AccessControl, ReentrancyGuardTransient {
         address indexed recipient,
         uint256 amount
     );
-    event CooldownUpdated(
+    event CooldownPeriodUpdated(
         address indexed executedBy,
         uint256 oldPeriod,
         uint256 newPeriod
@@ -42,6 +42,27 @@ contract ThrottledFaucet is AccessControl, ReentrancyGuardTransient {
         uint256 oldAmount,
         uint256 newAmount
     );
+    event NativeTokenWithdrawn(address indexed executedBy, uint256 amount);
+
+    // Errors
+    error InvalidRecipient(address recipient);
+    error ValueMustBeGreaterThanZero(uint256 value);
+    error ValueMustBeDifferent(uint256 oldValue, uint256 newValue);
+    error InsufficientNativeTokenBalance(
+        uint256 balance,
+        uint256 nativeTokenAmount
+    );
+    error TransferNativeTokenFailed(address recipient, uint256 amount);
+    error CooldownPeriodNotElapsed(
+        address recipient,
+        uint256 lastClaimed,
+        uint256 cooldownPeriod
+    );
+    error InsufficientWithdrawalBalance(
+        uint256 balance,
+        uint256 withdrawalAmount
+    );
+    error WithdrawalFailed(address recipient, uint256 amount);
 
     constructor(uint256 _cooldownPeriod, uint256 _nativeTokenAmount) {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
@@ -50,78 +71,106 @@ contract ThrottledFaucet is AccessControl, ReentrancyGuardTransient {
     }
 
     /**
-     * @dev Function to dispense native token
-     * @notice Users can call this function to receive native tokens
-     * @dev This function is called by an autorized address
-     * @dev This function is rate-limited to prevent abuse
-     * @dev The function checks if the cooldown period has elapsed since the last claim
-     * @dev The function transfers the specified amount of native tokens to the recipient
-     * @dev Emits a NativeTokenDispensed event upon successful transfer
+     * @notice Dispenses native token to the specified recipient
+     * @dev Uses onlyRole modifier to restrict access to the FAUCET_ROLE
+     * @dev Uses nonReentrant modifier to prevent reentrancy attacks
+     * @dev Is rate-limited to prevent abuse
+     * @dev Checks if the cooldown period has elapsed since the last claim
+     * @dev Transfers the specified amount of native tokens to the recipient
+     * @dev Reverts if the recipient address is zero
      * @dev Reverts if the cooldown period has not elapsed or if the contract has insufficient funds
      * @dev Reverts if the transfer fails
-     * @dev Uses nonReentrant modifier to prevent reentrancy attacks
-     * @dev Uses onlyOwner modifier to restrict access to the contract owner
+     * @dev Emits a NativeTokenDispensed event upon successful transfer
      * @param recipient Address to receive the native tokens
      */
     function dispenseNativeToken(
         address recipient
     ) external onlyRole(FAUCET_ROLE) nonReentrant {
+        require(recipient != address(0), InvalidRecipient(recipient));
+        uint256 lastClaimedTime = lastClaimed[recipient];
         require(
-            block.timestamp >= lastClaimed[recipient] + cooldownPeriod,
-            "Cooldown period not elapsed"
+            block.timestamp >= lastClaimedTime + cooldownPeriod,
+            CooldownPeriodNotElapsed(recipient, lastClaimedTime, cooldownPeriod)
         );
         require(
             address(this).balance >= nativeTokenAmount,
-            "Insufficient funds in faucet"
+            InsufficientNativeTokenBalance(
+                address(this).balance,
+                nativeTokenAmount
+            )
         );
 
         lastClaimed[recipient] = block.timestamp;
         (bool success, ) = payable(recipient).call{value: nativeTokenAmount}(
             ""
         );
-        require(success, "Native token transfer failed");
+        require(
+            success,
+            TransferNativeTokenFailed(recipient, nativeTokenAmount)
+        );
 
         emit NativeTokenDispensed(msg.sender, recipient, nativeTokenAmount);
     }
 
     /**
-     * @dev Update cooldown period
+     * @notice Updates pdate the cooldown period
+     * @dev Uses onlyRole modifier to restrict access to the ADMIN_ROLE
+     * @dev Reverts if the new period is not greater than zero
+     * @dev Reverts if the new period is the same as the old period
+     * @dev Emits a CooldownPeriodUpdated event upon successful update
      * @param newPeriod New cooldown period in seconds
      */
     function setCooldownPeriod(
         uint256 newPeriod
     ) external onlyRole(ADMIN_ROLE) {
-        require(newPeriod > 0, "Cooldown period must be greater than 0");
-        require(newPeriod != cooldownPeriod, "New period must be different");
+        require(newPeriod > 0, ValueMustBeGreaterThanZero(newPeriod));
         uint256 oldPeriod = cooldownPeriod;
+        require(
+            newPeriod != oldPeriod,
+            ValueMustBeDifferent(oldPeriod, newPeriod)
+        );
+
         cooldownPeriod = newPeriod;
-        emit CooldownUpdated(msg.sender, oldPeriod, newPeriod);
+        emit CooldownPeriodUpdated(msg.sender, oldPeriod, newPeriod);
     }
 
     /**
-     * @dev Update native token dispense amount
+     * @notice Updates native token dispense amount
+     * @dev Uses onlyRole modifier to restrict access to the ADMIN_ROLE
+     * @dev Reverts if the new amount is not greater than zero
+     * @dev Reverts if the new amount is the same as the old amount
+     * @dev Emits a NativeTokenAmountUpdated event upon successful update
      * @param newAmount New native token amount to dispense (in wei)
      */
     function setNativeTokenAmount(
         uint256 newAmount
     ) external onlyRole(ADMIN_ROLE) {
-        require(newAmount > 0, "Native token amount must be greater than 0");
-        require(newAmount != nativeTokenAmount, "New amount must be different");
+        require(newAmount > 0, ValueMustBeGreaterThanZero(newAmount));
         uint256 oldAmount = nativeTokenAmount;
+        require(
+            newAmount != oldAmount,
+            ValueMustBeDifferent(oldAmount, newAmount)
+        );
+
         nativeTokenAmount = newAmount;
         emit NativeTokenAmountUpdated(msg.sender, oldAmount, newAmount);
     }
 
     /**
-     * @dev Withdraw native tokens (owner only)
+     * @notice Withdraws native tokens to caller address
+     * @dev Uses onlyRole modifier to restrict access to the ADMIN_ROLE
+     * @dev Reverts if the contract has insufficient balance
+     * @dev Reverts if the transfer fails
      * @param amount Amount of native tokens to withdraw
      */
-    function withdrawNativeToken(
-        uint256 amount
-    ) external onlyRole(FAUCET_ROLE) {
-        require(address(this).balance >= amount, "Insufficient balance");
+    function withdrawNativeToken(uint256 amount) external onlyRole(ADMIN_ROLE) {
+        require(
+            address(this).balance >= amount,
+            InsufficientWithdrawalBalance(address(this).balance, amount)
+        );
         (bool success, ) = payable(msg.sender).call{value: amount}("");
-        require(success, "Native token withdrawal failed");
+        require(success, WithdrawalFailed(msg.sender, amount));
+        emit NativeTokenWithdrawn(msg.sender, amount);
     }
 
     /**
