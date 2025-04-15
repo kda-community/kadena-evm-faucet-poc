@@ -144,7 +144,6 @@
 
   <div class="tabs">
     <div class="tab active" data-tab="eth">Native Token</div>
-    <div class="tab" data-tab="token">ERC20 Token</div>
   </div>
 
   <div class="container tab-content active" id="eth-tab">
@@ -156,21 +155,6 @@
     <button id="requestEthButton">Request Funds</button>
 
     <div id="ethResult" class="result" style="display: none;"></div>
-  </div>
-
-  <div class="container tab-content" id="token-tab">
-    <h2>Request ERC20 Tokens</h2>
-    <div class="form-group">
-      <label for="tokenAddress">Your Chainweb EVM Address:</label>
-      <input type="text" id="tokenAddress" placeholder="0x..." />
-    </div>
-    <div class="form-group">
-      <label for="tokenAmount">Amount (optional):</label>
-      <input type="number" id="tokenAmount" placeholder="Leave empty for default amount" />
-    </div>
-    <button id="requestTokenButton">Request Tokens</button>
-
-    <div id="tokenResult" class="result" style="display: none;"></div>
   </div>
 
   <script>
@@ -191,30 +175,6 @@
             Address: ${data.address}<br>
             Balance: ${data.balance} KDA<br>
           `;
-
-          // Add token info if available
-          if (data.token) {
-            console.log("Token balance:", data.token.balance);
-            console.log("Balance check:", data.token.balance > 0);
-            statusHtml += `<br><br>
-              <strong>Token Information:</strong><br>
-              Symbol: ${data.token.symbol}<br>
-              Address: ${data.token.address}<br>
-              Faucet Balance: ${data.token.balance} ${data.token.symbol}
-            `;
-
-            // Enable/disable token tab based on token availability
-            const tokenTab = document.querySelector('.tab[data-tab="token"]');
-            if (data.token.balance > 0) {
-              tokenTab.style.display = 'block';
-            } else {
-              tokenTab.style.display = 'none';
-            }
-          } else {
-            // Hide token tab if no token is available
-            const tokenTab = document.querySelector('.tab[data-tab="token"]');
-            tokenTab.style.display = 'none';
-          }
 
           document.getElementById('faucetStatus').innerHTML = statusHtml;
 
@@ -238,7 +198,7 @@
     }
 
     // Function to request KDA
-    async function requestETH() {
+   async function requestKDA() {
       const addressInput = document.getElementById('ethAddress');
       const resultDiv = document.getElementById('ethResult');
       const address = addressInput.value.trim();
@@ -279,59 +239,6 @@
         // Re-enable button
         button.disabled = false;
         button.innerText = 'Request Funds';
-
-        // Refresh faucet status
-        checkFaucetStatus();
-      }
-    }
-
-    // Function to request tokens
-    async function requestTokens() {
-      const addressInput = document.getElementById('tokenAddress');
-      const amountInput = document.getElementById('tokenAmount');
-      const resultDiv = document.getElementById('tokenResult');
-      const address = addressInput.value.trim();
-      const amount = amountInput.value.trim();
-
-      if (!address) {
-        showError('tokenResult', 'Please enter a valid Ethereum address');
-        return;
-      }
-
-      // Disable button while processing
-      const button = document.getElementById('requestTokenButton');
-      button.disabled = true;
-      button.innerText = 'Processing...';
-
-      try {
-        const response = await fetch(`${FAUCET_URL}/request-tokens`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            address,
-            amount: amount || undefined
-          })
-        });
-
-        const data = await response.json();
-
-        if (data.success) {
-          let successMessage = `
-            Success! ${data.amount} ${data.token} tokens have been sent to your address.<br>
-            Transaction: ${formatTransactionLink(data.transaction)}
-          `;
-          showSuccess('tokenResult', successMessage);
-        } else {
-          showError('tokenResult', data.message || 'Failed to send tokens');
-        }
-      } catch (error) {
-        showError('tokenResult', `Error: ${error.message}`);
-      } finally {
-        // Re-enable button
-        button.disabled = false;
-        button.innerText = 'Request Tokens';
 
         // Refresh faucet status
         checkFaucetStatus();
@@ -385,17 +292,7 @@
     });
 
     // Set up event listeners
-    document.getElementById('requestEthButton').addEventListener('click', requestETH);
-    document.getElementById('requestTokenButton').addEventListener('click', requestTokens);
-
-    // Share address between tabs when changed
-    document.getElementById('ethAddress').addEventListener('input', (e) => {
-      document.getElementById('tokenAddress').value = e.target.value;
-    });
-
-    document.getElementById('tokenAddress').addEventListener('input', (e) => {
-      document.getElementById('ethAddress').value = e.target.value;
-    });
+    document.getElementById('requestEthButton').addEventListener('click', requestKDA);
 
     // Check faucet status on page load
     checkFaucetStatus();

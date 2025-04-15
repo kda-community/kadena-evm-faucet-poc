@@ -42,6 +42,7 @@ contract ThrottledFaucet is AccessControl, ReentrancyGuardTransient {
         uint256 oldAmount,
         uint256 newAmount
     );
+    event NativeTokenReceived(address indexed sender, uint256 amount);
     event NativeTokenWithdrawn(address indexed executedBy, uint256 amount);
 
     // Errors
@@ -92,6 +93,7 @@ contract ThrottledFaucet is AccessControl, ReentrancyGuardTransient {
             block.timestamp >= lastClaimedTime + cooldownPeriod,
             CooldownPeriodNotElapsed(recipient, lastClaimedTime, cooldownPeriod)
         );
+
         require(
             address(this).balance >= nativeTokenAmount,
             InsufficientNativeTokenBalance(
@@ -176,5 +178,7 @@ contract ThrottledFaucet is AccessControl, ReentrancyGuardTransient {
     /**
      * @dev Function to receive ETH
      */
-    receive() external payable {}
+    receive() external payable {
+        emit NativeTokenReceived(msg.sender, msg.value);
+    }
 }

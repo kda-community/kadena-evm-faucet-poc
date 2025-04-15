@@ -12,7 +12,8 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "test": "npx hardhat test"
+    "test": "npx hardhat test",
+    "update-abi": "jq .abi artifacts/contracts/ThrottledFaucet.sol/ThrottledFaucet.json > client/faucet-abi.json"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
