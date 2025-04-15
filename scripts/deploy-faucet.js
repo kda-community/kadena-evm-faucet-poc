@@ -33,9 +33,6 @@ async function main() {
             provider = ethers.provider;
             faucetWallet = new ethers.Wallet(PRIVATE_KEY, provider);
 
-            console.log("provider", provider);
-            console.log("faucetWallet", faucetWallet);
-
             console.log(`Network ${network.name}`);
 
             // Check if the wallet is connected
@@ -62,15 +59,13 @@ async function main() {
                 nativeTokenAmount
             );
 
-            console.log("faucetContract", faucetContract);
-
 
             // Wait for the transaction to be mined
             const deployReceipt = await faucetContract.deploymentTransaction().wait();
             console.log(`Faucet deployment transaction confirmed: ${deployReceipt.hash}`);
 
             const contractAddress = await faucetContract.getAddress();
-            console.log(`Faucet contract deployed at address ${contractAddress} on chain ${chainId}`);
+            console.log(`Faucet contract deployed at address ${contractAddress} on chain ${chainId} with network name  ${network.name}`);
 
             // Grant roles ad fund smart contract with native tokens
             try {
@@ -92,19 +87,13 @@ async function main() {
                 const fundAmount = faucetWalletBalance / BigInt(chainCount * 2);
                 const nativeTokenAmountWei = await faucetContract.nativeTokenAmount();
 
-                console.log('Deployment amounts:', {
-                    walletBalance: ethers.formatEther(faucetWalletBalance),
-                    chainCount,
-                    fundAmount: ethers.formatEther(fundAmount),
-                    requiredAmount: ethers.formatEther(nativeTokenAmountWei),
-                    willHaveEnoughBalance: fundAmount >= nativeTokenAmountWei
-                });
-
                 if (fundAmount < nativeTokenAmountWei) {
                     throw new Error(`Fund amount (${ethers.formatEther(fundAmount)} KDA) is less than required dispense amount (${ethers.formatEther(nativeTokenAmountWei)} KDA)`);
                 }
 
                 console.log(`Funding contract on chain ${chainId} with ${ethers.formatEther(fundAmount)} KDA`);
+
+                // Check faucet contract balance before funding
                 const balanceBeforeFunding = await provider.getBalance(contractAddress);
 
                 const fundTx = await faucetWallet.sendTransaction({
@@ -115,7 +104,7 @@ async function main() {
                 // Wait for transaction with confirmations
                 const receipt = await fundTx.wait(1); // wait for 1 confirmation
 
-                // Check balance after funding
+                // Check contract balance after funding
                 const balanceAfterFunding = await provider.getBalance(contractAddress);
                 const balanceChange = balanceAfterFunding - balanceBeforeFunding;
 
@@ -136,39 +125,10 @@ async function main() {
                 }
 
 
-                // Get balance from both chain providers to verify
-
-                const chain0Provider = new ethers.JsonRpcProvider('http://127.0.0.1:8545/chain/0');
-                const chain1Provider = new ethers.JsonRpcProvider('http://127.0.0.1:8545/chain/1');
-
-
-                const chain0Balance = await chain0Provider.getBalance(contractAddress);
-                const chain1Balance = await chain1Provider.getBalance(contractAddress);
-                const currentBalance = await provider.getBalance(contractAddress);
-                const faucetContractProvider = faucetContract.runner.provider;
-               console.log("faucetContract.runner.provider", faucetContractProvider);
-                const faucetContractProviderBalance = await faucetContractProvider.getBalance(await faucetContract.getAddress());
-
-
-
-
-                console.log('Contract balances:', {
-                    currentChain: chainId,
-                    chain0Balance: ethers.formatEther(chain0Balance),
-                    chain1Balance: ethers.formatEther(chain1Balance),
-                    currentBalance: ethers.formatEther(currentBalance),
-                    faucetContractProviderBalance: ethers.formatEther(faucetContractProviderBalance)
-                });
-
-
-                if (currentBalance < nativeTokenAmountWei) {
-                    console.error(`WARNING: Contract balance on chain ${chainId} (${ethers.formatEther(currentBalance)} KDA) is less than dispense amount (${ethers.formatEther(nativeTokenAmountWei)} KDA)`);
-                }
-
                 // Verify the configuration
                 console.log('Contract configuration:', {
                     chainId,
-                    balance: ethers.formatEther(currentBalance),
+                    faucetContractBalance: ethers.formatEther(balanceAfterFunding),
                     dispenseAmount: ethers.formatEther(nativeTokenAmountWei),
                     cooldownPeriod,
                     hasFaucetRole: await faucetContract.hasRole(FAUCET_ROLE, faucetWallet.address),

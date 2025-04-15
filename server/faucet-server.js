@@ -10,6 +10,12 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Load the faucet contract
+// We'll set this once the server starts
+let faucetContract;
+let nativeTokenAmount;
+let cooldownPeriod;
+
 // Configure provider - when testing locally, connect to chaibweb node. Each chainweb node has its own RPC URL
 const provider = new ethers.JsonRpcProvider(process.env.RPC_URL || 'http://127.0.0.1:8545/chain/0');
 
@@ -18,9 +24,7 @@ const PRIVATE_KEY = process.env.FAUCET_PRIVATE_KEY || '0xdf57089febbacf7ba0bc227
 const faucetWallet = new ethers.Wallet(PRIVATE_KEY, provider);
 
 
-// Load the faucet contract
-// We'll set this once the server starts
-let faucetContract;
+
 
 // Simple logging middleware
 app.use((req, res, next) => {
@@ -45,30 +49,33 @@ app.post('/request-funds', async (req, res) => {
             });
         }
 
-        // Check FAUCET_ROLE
+        // Role check
         const FAUCET_ROLE = await faucetContract.FAUCET_ROLE();
-        const hasRole = await faucetContract.hasRole(FAUCET_ROLE, faucetWallet.address);
-        console.log(`Wallet ${faucetWallet.address} has FAUCET_ROLE: ${hasRole}`);
+        if (!await faucetContract.hasRole(FAUCET_ROLE, faucetWallet.address)) {
+            console.error(`Faucet wallet ${faucetWallet.address} missing FAUCET_ROLE`);
+            return res.status(503).json({
+                success: false,
+                message: 'Faucet service temporarily unavailable'
+            });
+        }
 
         // Check contract balance
         const contractBalance = await provider.getBalance(faucetContractAddress);
-        console.log(`Contract balance: ${ethers.formatEther(contractBalance)} KDA`);
-
-        // Check cooldown period
-        const lastClaimed = await faucetContract.lastClaimed(address);
-        const cooldownPeriod = await faucetContract.cooldownPeriod();
-        const now = Math.floor(Date.now() / 1000);
-        console.log(`Last claimed: ${lastClaimed}`);
-        console.log(`Cooldown period: ${cooldownPeriod}`);
-        console.log(`Current time: ${now}`);
+        if (contractBalance < nativeTokenAmount) {
+            console.log(`Contract balance: ${ethers.formatEther(contractBalance)} KDA`);
+            return res.status(503).json({
+                success: false,
+                message: 'Faucet is out of funds'
+            });
+        }
 
 
         // Simulate the transaction first using staticCall
 
         try {
-            console.log("Attempting static call to dispenseNativeToken");
+            console.log("Simulating transaction with staticCall");
             await faucetContract.connect(faucetWallet).dispenseNativeToken.staticCall(address);
-            console.log("Static call succeeded");
+
         } catch (staticCallError) {
             const customError = decodeError(staticCallError);
             console.error('Static call failed:', {
@@ -89,6 +96,9 @@ app.post('/request-funds', async (req, res) => {
                         break;
                     case 'InvalidRecipient(address)':
                         errorMessage += `Invalid recipient address`;
+                        break;
+                    case `TransferNativeTokenFailed(address,uint256)`:
+                        errorMessage += `Transfer failed`;
                         break;
                     default:
                         errorMessage += staticCallError.message;
@@ -111,11 +121,11 @@ app.post('/request-funds', async (req, res) => {
 
 
         // If simulation succeeds, proceed with actual transaction
-        console.log(`Sending stransaction to dispense native token to ${address}`);
+        console.log(`Simulation succeeded. Sending stransaction to dispense native token to ${address}`);
         const tx = await faucetContract.connect(faucetWallet).dispenseNativeToken(address);
         const receipt = await tx.wait();
 
-        const nativeTokenAmount = await faucetContract.nativeTokenAmount();
+        //const nativeTokenAmount = await faucetContract.nativeTokenAmount();
 
         console.log(`Sent ${nativeTokenAmount} KDA to ${address} in transaction ${tx.hash}`);
 
@@ -185,6 +195,17 @@ app.get('/', (req, res) => {
 // Function to initialize the faucet contract
 async function initializeFaucetContract() {
     try {
+        // Test provider connection first
+        try {
+            await provider.getNetwork();
+        } catch (providerError) {
+            console.error('Failed to connect to provider:', {
+                error: providerError.message,
+                provider: provider._getConnection().url 
+            });
+            throw new Error(`Provider connection failed: ${providerError.message}`);
+        }
+
         // Check for token address
         const FAUCET_CONTRACT_ADDRESS = process.env.FAUCET_CONTRACT_ADDRESS;
         console.log('FAUCET_CONTRACT_ADDRESS:', FAUCET_CONTRACT_ADDRESS);
@@ -217,23 +238,22 @@ async function initializeFaucetContract() {
 
         // Initialize the contract with the provided address and ABI
         faucetContract = new ethers.Contract(FAUCET_CONTRACT_ADDRESS, abi, faucetWallet)
-        console.log('Faucet contract instance created', faucetContract);
 
         console.log(`Connected to faucet at address: ${FAUCET_CONTRACT_ADDRESS}`);
 
         // Get faucet details to verify connection
-        const nativeTokenAmount = await faucetContract.nativeTokenAmount();
-        const cooldownPeriod = await faucetContract.cooldownPeriod();
+        nativeTokenAmount = await faucetContract.nativeTokenAmount();
+        cooldownPeriod = await faucetContract.cooldownPeriod();
         console.log(`Faucet initialized: ${ethers.formatEther(nativeTokenAmount)} KDA dispense amount, ${cooldownPeriod} seconds cooldown`);
 
         const network = await provider.getNetwork();
+
         console.log('Network details:', {
             chainId: network.chainId,
-            name: network.name,
             provider: provider
         });
 
-        // Test balance on both chains
+        // Test balance on both chains. Would need to loop through all chains in a real env
         const chain0Balance = await (new ethers.JsonRpcProvider('http://127.0.0.1:8545/chain/0'))
             .getBalance(await faucetContract.getAddress());
         const chain1Balance = await (new ethers.JsonRpcProvider('http://127.0.0.1:8545/chain/1'))
@@ -251,39 +271,27 @@ async function initializeFaucetContract() {
 
 function decodeError(error) {
     try {
-        // Log full error object and interface errors
-        const errorFragments = faucetContract.interface.fragments
-            .filter(f => f.type === 'error')
-            .map(f => f.name);
-        console.log('Available error fragments:', errorFragments);
-
-        // First check if ethers already decoded it
+        // If it's a contract revert with decoded data, return it
         if (error.code === "CALL_EXCEPTION" && error.revert) {
-            console.log('Revert error:', error.revert);
             return {
                 name: error.revert.name,
                 args: error.revert.args
             };
         }
 
-        // If not decoded but has data, try to parse it
-        if (error.data) {
-            console.log('Attempting to parse error data:', error.data);
-            const decodedError = faucetContract.interface.parseError(error.data);
-            console.log('Parsed error:', decodedError);
-
-            if (decodedError) {
-                return {
-                    name: decodedError.name,
-                    args: decodedError.args
-                };
-            }
-        }
-
-        return createGenericError(error);
+        // For all other errors, return standardized format with original error data
+        return {
+            name: error.code || 'UnknownError',
+            message: error.message,
+            data: error
+        };
     } catch (e) {
         console.error('Error while decoding error:', e);
-        return createGenericError(error);
+        return {
+            name: 'UnknownError',
+            message: e.message,
+            data: error
+        };
     }
 }
 
@@ -291,7 +299,12 @@ function createGenericError(error) {
     return {
         name: 'UnknownError',
         message: error.message || 'An unknown error occurred',
-        data: error.data || error
+        data: {
+            code: error.code,
+            reason: error.reason,
+            message: error.message,
+            stack: error.stack
+        }
     };
 }
 
