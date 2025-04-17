@@ -10,8 +10,8 @@ async function main() {
     let faucetWallet;
 
     // Define constructor arguments
-    const cooldownPeriod = 86400; // 24 hours in seconds
-    const nativeTokenAmount = ethers.parseEther("20"); // 20 native tokens
+    const cooldownPeriod = process.env.COOLDOWN_PERIOD; 
+    const nativeTokenAmount = ethers.parseEther(process.env.NATIVE_TOKEN_AMOUNT); 
 
     // Create directories if they don't exist
     const deploymentDir = path.join(__dirname, '../contracts/deployments');
