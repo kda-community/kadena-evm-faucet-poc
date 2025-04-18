@@ -70,28 +70,36 @@ const formatErrorMessage = (err: BaseError): string => {
 }
 
 export function useFaucet() {
-    // State for token amount and loading status
-    const [amount, setAmount] = useState('0')
+    // State for token amount, faucet balance, and loading status
+    const [dispenseAmount, setDispenseAmount] = useState('0')
+    const [faucetBalance, setFaucetBalance] = useState('0')
     const [isLoading, setIsLoading] = useState(false)
 
-    // Read the token amount when the component mounts
+    // Read the dispensed token amount and contract balance when the component mounts
     useEffect(() => {
-        const getAmount = async () => {
+        const getAmounts = async () => {
             try {
-                const result = await publicClient.readContract({
+                // Get dispense amount (how much will be sent)
+                const amount = await publicClient.readContract({
                     address: FAUCET_CONTRACT_ADDRESS,
                     abi: faucetABI,
                     functionName: 'nativeTokenAmount',
                 }) as bigint
 
-                setAmount(formatEther(result))
+                // Get faucet's current balance
+                const balance = await publicClient.getBalance({
+                    address: FAUCET_CONTRACT_ADDRESS,
+                })
+
+                setDispenseAmount(formatEther(amount))
+                setFaucetBalance(formatEther(balance))
             } catch (err) {
-                console.error('Error reading token amount:', err)
+                console.error('Error reading amounts:', err)
             }
         }
 
-        getAmount()
-    }, []) // Empty dependency array means this runs once on mount
+        getAmounts()
+    }, [])
 
     // Function to dispense tokens
     const dispenseTokens = async (recipient: string): Promise<{ error?: string }> => {
@@ -119,14 +127,12 @@ export function useFaucet() {
             const receipt = await publicClient.waitForTransactionReceipt({ hash })
             console.log('Transaction receipt:', receipt)
 
-            // After successful transaction, update the amount
-            const newAmount = await publicClient.readContract({
+            // After successful transaction, update the faucet balance
+            const newBalance = await publicClient.getBalance({
                 address: FAUCET_CONTRACT_ADDRESS,
-                abi: faucetABI,
-                functionName: 'nativeTokenAmount',
-            }) as bigint
+            })
 
-            setAmount(formatEther(newAmount))
+            setFaucetBalance(formatEther(newBalance))
             setIsLoading(false)
             return {}
         } catch (err) {
@@ -140,7 +146,8 @@ export function useFaucet() {
     }
 
     return {
-        amount,
+        dispenseAmount,
+        faucetBalance,
         dispenseTokens,
         isLoading
     }

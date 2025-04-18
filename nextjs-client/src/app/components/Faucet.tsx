@@ -8,7 +8,7 @@ export function Faucet() {
     const [address, setAddress] = useState('')
     const [error, setError] = useState<string | null>(null)
     const [success, setSuccess] = useState<string | null>(null)
-    const { dispenseTokens, isLoading, amount } = useFaucet()
+    const { dispenseTokens, isLoading, dispenseAmount, faucetBalance } = useFaucet()
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -37,7 +37,10 @@ export function Faucet() {
     return (
         <div className="max-w-md mx-auto mt-10 p-6 bg-white rounded-lg shadow">
             <h1 className="text-2xl font-bold mb-4">Kadena EVM Faucet</h1>
-            <p className="text-gray-600 mb-4">Request {amount} test tokens</p>
+            <div className="mb-4">
+                <p className="text-gray-600">Request {dispenseAmount} KDA tokens</p>
+                <p className="text-gray-600">Faucet balance: {faucetBalance} KDA</p>
+            </div>
     
             <form onSubmit={handleSubmit}>
                 <input
