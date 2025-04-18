@@ -19,6 +19,7 @@ This POC is not meant to dictate what the frontend should look like or how the b
    - Moved request tracking to smart contract (`ThrottledFaucet`)
    - Added role-based access (ADMIN_ROLE, FAUCET_ROLE)
    - Maintained ethers.js implementation as reference
+   - Cooldown period and number of tokens dispensed moved from deployment script to .env file. Note: 20 is used to match the existing Chainweb faucet, but this is a very large amount of native tokens for an EVM faucet to dispense.
 
 3. **Next.js Version**: Alternative implementation using viem
    - Initial POC used ethers.js since it only needed simple wallet-to-wallet transfers
