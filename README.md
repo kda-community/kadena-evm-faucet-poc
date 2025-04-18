@@ -109,3 +109,4 @@ The `dispenseNativeToken` function includes basic time-delay throttling. Fronten
 - Uses `@kadena/hardhat-chainweb` for local Chainweb EVM development
 - Smart contract maintains request history instead of backend
 - Frontend examples show different approaches to web3 interaction
+- For Next.js implementation details, see [`nextjs-client/README.md`](nextjs-client/README.md)
