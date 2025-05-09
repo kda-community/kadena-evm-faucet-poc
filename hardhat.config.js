@@ -13,7 +13,7 @@ module.exports = {
         enabled: true,
         runs: 1000,
       },
-      evmVersion: "cancun",
+      evmVersion: "prague",
     },
   },
   chainweb: {
