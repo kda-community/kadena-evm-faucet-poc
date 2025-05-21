@@ -20,5 +20,13 @@ module.exports = {
     hardhat: {
       chains: 2,
     },
+     localhost: {
+      type: 'external',
+      chains: 2,
+      chainIdOffset: 626000,
+      externalHostUrl:
+        "http://127.0.0.1:8545",
+      
+    },
   },
 };
