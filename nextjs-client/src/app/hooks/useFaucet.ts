@@ -130,6 +130,16 @@ export function useFaucet() {
       const estimatedFees = await publicClient.estimateFeesPerGas();
       const cappedPriorityFee = parseGwei("0.000001"); // 1000 wei cap
 
+      console.log("Base fee per gas:", baseFeePerGas.toString());
+      console.log(
+        "Estimated max priority fee per gas:",
+        estimatedFees.maxPriorityFeePerGas.toString()
+      );
+      console.log(
+        "Capped max priority fee per gas:",
+        cappedPriorityFee.toString()
+      );
+
       // Use estimated or capped value, whichever is lower
       const maxPriorityFee =
         estimatedFees.maxPriorityFeePerGas > cappedPriorityFee
@@ -137,6 +147,9 @@ export function useFaucet() {
           : estimatedFees.maxPriorityFeePerGas;
 
       const maxFeePerGas = baseFeePerGas + maxPriorityFee;
+
+      console.log("Using max priority fee per gas:", maxPriorityFee.toString());
+      console.log("Using max fee per gas:", maxFeePerGas.toString());
 
       // First simulate the transaction to check for errors
       const { request } = await publicClient.simulateContract({
