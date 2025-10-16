@@ -20,6 +20,8 @@ const FAUCET_CONTRACT_ADDRESS = process.env
 const FAUCET_PRIVATE_KEY = process.env
   .NEXT_PUBLIC_FAUCET_PRIVATE_KEY as `0x${string}`;
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL as string;
+const MAX_PRIORITY_FEE_CAP_GWEI =
+  (process.env.NEXT_PUBLIC_MAX_PRIORITY_FEE_CAP_GWEI as string) ?? "0.000001"; // 1000 wei cap default
 
 export function createChainwebChain(chainId: number, rpcUrl: string) {
   return defineChain({
@@ -128,7 +130,7 @@ export function useFaucet() {
       const block = await publicClient.getBlock();
       const baseFeePerGas = block.baseFeePerGas ?? BigInt(0);
       const estimatedFees = await publicClient.estimateFeesPerGas();
-      const cappedPriorityFee = parseGwei("0.000001"); // 1000 wei cap
+      const cappedPriorityFee = parseGwei(MAX_PRIORITY_FEE_CAP_GWEI);
 
       console.log("Base fee per gas:", baseFeePerGas.toString());
       console.log(
